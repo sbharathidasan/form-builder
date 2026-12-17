@@ -1,33 +1,35 @@
 const FIELD_TYPES = [
-  { type: "text", label: "Short Answer" },
-  { type: "textarea", label: "Paragraph" },
-  { type: "number", label: "Number" },
-  { type: "email", label: "Email" },
-  { type: "url", label: "URL" },
+  { type: "text", label: "Text Input" },
+  { type: "email", label: "Email Input" },
+  { type: "number", label: "Number Input" },
+  { type: "textarea", label: "Text Area" },
   { type: "select", label: "Dropdown" },
-  { type: "radio", label: "Multiple Choice" },
-  { type: "checkbox", label: "Checkboxes" },
-  { type: "date", label: "Date" },
+  { type: "radio", label: "Radio Button" },
+  { type: "checkbox", label: "Checkbox" },
+  { type: "date", label: "Date Picker" },
 ];
+
 function FieldPalette({ onAddField }) {
-    return (
-    <aside className="bg-white border border-gray-300 rounded-lg p-4 mb-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">
-        Add Field
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {FIELD_TYPES.map((item) => (
+  return (
+    <aside className="w-64 shrink-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        Add Fields
+      </h2>
+      <div className="flex flex-col gap-2">
+        {FIELD_TYPES.map((field) => (
           <button
-            key={item.type}
+            key={field.type}
             type="button"
-            onClick={() => onAddField(item.type)}
-            className="px-3 py-1.5 text-sm font-medium text-gray-800 bg-gray-100 hover:bg-purple-50 hover:text-purple-700 border border-gray-200 hover:border-purple-300 rounded-md transition cursor-pointer"
+            onClick={() => onAddField(field.type)}
+            className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 active:scale-[0.99]"
           >
-            + {item.label}
+            <span>{field.label}</span>
+            <span className="text-base leading-none text-indigo-600">+</span>
           </button>
         ))}
       </div>
     </aside>
   );
 }
+
 export default FieldPalette;
