@@ -2,6 +2,7 @@ import { useReducer, useState } from "react";
 import FieldPalette from "./FieldPalette";
 import FormCanvas from "./FormCanvas";
 import FieldEditor from "./FieldEditor";
+import FormToolbar from "./FormToolbar";
 
 const CHOICE_TYPES = new Set(["select", "radio", "checkbox"]);
 
@@ -26,9 +27,12 @@ const fieldsReducer = (state, action) => {
           ? { ...field, ...action.payload.updates }
           : field
       );
+    case "IMPORT_FORM":
+      return Array.isArray(action.payload?.fields) ? action.payload.fields : state;
 
     case "DELETE_FIELD":
       return state.filter((field) => field.id !== action.payload.id);
+    
 
     default:
       return state;
@@ -41,7 +45,8 @@ const FormWorkspace = () => {
   const [mode, setMode] = useState("build"); 
   const [values, setValues] = useState({});
   const [submittedData, setSubmittedData] = useState(null);
-
+  const [formTitle, setFormTitle] = useState("");
+  const [formDescription, setFormDescription] = useState("");
   const selectedField =
     fields.find((field) => field.id === selectedFieldId) ?? null;
 
@@ -66,6 +71,7 @@ const FormWorkspace = () => {
     setValues((prev) => ({ ...prev, [id]: value }));
   };
 
+
   const handleFormSubmit = (e) => {
     e.preventDefault();
     const payload = fields.map((field) => ({
@@ -76,8 +82,21 @@ const FormWorkspace = () => {
     }));
     setSubmittedData(payload);
   };
+  const handleImportSchema = (parsed) => {
+    setFormTitle(typeof parsed.title === "string" ? parsed.title : "");
+    setFormDescription(
+      typeof parsed.description === "string" ? parsed.description : ""
+    );
+    dispatch({ type: "IMPORT_FORM", payload: parsed });
+    setSelectedFieldId(Array.isArray(parsed.fields) ? parsed.fields[0]?.id ?? null : null);
+    setValues(parsed.values && typeof parsed.values === "object" && !Array.isArray(parsed.values)
+    ? parsed.values
+    : {});
+    setSubmittedData(null); 
+  };
 
   return (
+    
     <div className="min-h-screen bg-slate-100 p-6">
       <div className="mx-auto mb-4 flex max-w-6xl items-center justify-between">
         <h1 className="text-lg font-semibold text-slate-800">Form Builder</h1>
@@ -101,15 +120,43 @@ const FormWorkspace = () => {
             }}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
               mode === "preview"
-                ? "bg-indigo-600 text-white"
-                : "bg-white text-slate-700 border border-slate-300"
+              ? "bg-indigo-600 text-white"
+              : "bg-white text-slate-700 border border-slate-300"
             }`}
           >
             Live Form Preview
           </button>
         </div>
       </div>
-
+      <div className="mx-auto mb-4 flex max-w-6xl ">
+        <FormToolbar
+          formSchema={{
+            title: formTitle,
+            description: formDescription,
+            fields,
+            values,
+          }}
+          setMode={setMode}
+          onImportSchema={handleImportSchema}
+        />
+        </div>
+        <div className="mx-auto mb-4 grid max-w-6xl gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+          <input
+            type="text"
+            value={formTitle}
+            onChange={(e) => setFormTitle(e.target.value)}
+            placeholder="Form heading / title"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+          <input
+            type="text"
+            value={formDescription}
+            onChange={(e) => setFormDescription(e.target.value)}
+            placeholder="Form description"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+      
       <div className="mx-auto flex max-w-6xl flex-col gap-6 md:flex-row md:items-start">
         <FieldPalette onAddField={handleAddField} />
 
@@ -125,10 +172,18 @@ const FormWorkspace = () => {
             onSubmit={handleFormSubmit}
             className="flex-1 rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4"
           >
+            
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-              Live Form
-            </h2>
+                Live Form
+              </h2>
 
+              {formTitle && (
+                <h3 className="text-xl font-semibold text-slate-900">{formTitle}</h3>
+              )}
+
+              {formDescription && (
+                <p className="text-sm text-slate-600">{formDescription}</p>
+              )}
             {fields.length === 0 && (
               <p className="text-sm text-slate-500">Add fields on the left first.</p>
             )}
