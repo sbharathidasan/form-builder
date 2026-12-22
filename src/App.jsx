@@ -6,17 +6,27 @@ import {
   Outlet,
   Route,
   Routes,
+  useNavigate,
 } from "react-router-dom";
 import FormWorkspace from "./components/FormWorkspace";
 import ProtectedRoute from "./components/ProtectedRoute";
-import Login from "./components/Login";
+import {Login} from "./components/Login";
 import Submissions from "./components/Submissions";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 
 const AppLayout = () => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
   const linkClass = ({ isActive }) =>
     isActive
       ? "rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white"
       : "rounded px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900";
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -30,9 +40,19 @@ const AppLayout = () => {
               Submissions
             </NavLink>
           </div>
-          <NavLink to="/login" className="text-sm text-slate-500 hover:text-slate-900">
-            Login
-          </NavLink>
+
+          <div className="flex items-center gap-3">
+            {user?.email && (
+              <span className="text-sm text-slate-600">{user.email}</span>
+            )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Logout
+            </button>
+          </div>
         </nav>
       </header>
 
@@ -45,24 +65,26 @@ const AppLayout = () => {
 
 const App = () => {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
 
-        <Route
-          element={
-            <ProtectedRoute>
-              <AppLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/builder" element={<FormWorkspace />} />
-          <Route path="/submissions" element={<Submissions />} />
-        </Route>
+          <Route
+            element={
+              <ProtectedRoute>
+                <AppLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/builder" element={<FormWorkspace />} />
+            <Route path="/submissions" element={<Submissions />} />
+          </Route>
 
-        <Route path="*" element={<Navigate to="/builder" replace />} />
-      </Routes>
-    </BrowserRouter>
+          <Route path="*" element={<Navigate to="/builder" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 };
 
