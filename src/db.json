@@ -1,0 +1,78 @@
+{
+  "users": [
+    {
+      "id": "u_1797923249467",
+      "name": "Bharat",
+      "email": "bharat@gmail.com",
+      "password": "Bharathi@01",
+      "createdAt": "2026-12-23T06:00:00.000Z"
+    },
+    {
+      "id": "u_1797925018184",
+      "name": "Bharathi",
+      "email": "bharathi@gmail.com",
+      "password": "Bharathi@01",
+      "createdAt": "2026-12-23T06:10:00.000Z"
+    },
+    {
+      "id": "u_1797925087580",
+      "name": "Bharathi Test",
+      "email": "bharathi@gmail.co",
+      "password": "Bharathi@01",
+      "createdAt": "2026-12-23T06:20:00.000Z"
+    },
+    {
+      "id": "f9387f57-7fb7-4436-8554-defd074da843",
+      "name": "hari",
+      "email": "hari@gmail.com",
+      "password": "hari@01",
+      "createdAt": "2026-12-23T06:34:31.628Z"
+    },
+    {
+      "id": "5LtYKkx06ns",
+      "name": "bharathi",
+      "email": "bha@gmail.com",
+      "password": "Bharathi@01",
+      "createdAt": "2026-12-28T06:57:28.605Z"
+    },
+    {
+      "id": "JJmGQpYBb4E",
+      "name": "me",
+      "email": "meme@gmail.com",
+      "password": "Bharathi@01",
+      "createdAt": "2026-12-28T11:58:21.026Z"
+    }
+  ],
+  "forms": [
+    {
+      "id": "3mRzGx_Gm6o",
+      "ownerId": "5LtYKkx06ns",
+      "title": "Untitled Form",
+      "status": "draft",
+      "isPublic": false,
+      "version": 1,
+      "fields": [],
+      "description": "",
+      "snapshotFields": [],
+      "publishedAt": null,
+      "createdAt": "2026-12-28T11:54:56.877Z",
+      "updatedAt": "2026-12-28T11:54:56.877Z"
+    },
+    {
+      "id": "FNTG1-Pri1E",
+      "ownerId": "5LtYKkx06ns",
+      "title": "Untitled Form",
+      "status": "draft",
+      "isPublic": false,
+      "version": 1,
+      "fields": [],
+      "description": "",
+      "snapshotFields": [],
+      "publishedAt": null,
+      "createdAt": "2026-12-28T11:56:47.074Z",
+      "updatedAt": "2026-12-28T11:56:47.074Z"
+    }
+  ],
+  "submissions": [],
+  "$schema": "./node_modules/json-server/schema.json"
+}

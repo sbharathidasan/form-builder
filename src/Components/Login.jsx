@@ -63,7 +63,7 @@ export const Login=()=> {
         : "border-slate-300 focus:border-slate-900"
     }`;
 
-  const handleSubmit = (e) => {
+const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -77,17 +77,18 @@ export const Login=()=> {
     if (Object.keys(fieldErrors).length > 0) return;
 
     const cleanEmail = email.trim().toLowerCase();
-    const result =
-      mode === "login"
-        ? login(cleanEmail, password)
-        : signup(cleanEmail, password, name.trim());
 
-    if (!result?.ok) {
-      setError(result?.error || "Authentication failed.");
-      return;
+    try {
+      if (mode === "login") {
+        await login({ email: cleanEmail, password });
+      } else {
+        await signup({ name: name.trim(), email: cleanEmail, password });
+      }
+
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setError(err?.message || "Authentication failed.");
     }
-
-    navigate(redirectTo, { replace: true });
   };
 
   const switchMode = (nextMode) => {

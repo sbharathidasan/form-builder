@@ -1,36 +1,18 @@
-const DB_KEY = "fb_db";
+const SESSION_KEY = "fb_session";
 
-const INITIAL_DB = {
-  users: [],
-  session: null, // { userId, email } when logged in
-  submissions: [],
+export const loadSession = () => {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 };
 
-export const loadDb=() =>{
-  try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (!raw) {
-      localStorage.setItem(DB_KEY, JSON.stringify(INITIAL_DB));
-      return { ...INITIAL_DB };
-    }
-    const parsed = JSON.parse(raw);
-    return {
-      users: Array.isArray(parsed.users) ? parsed.users : [],
-      session: parsed.session ?? null,
-      submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
-    };
-  } catch {
-    return { ...INITIAL_DB };
+export const saveSession = (session) => {
+  if (!session) {
+    localStorage.removeItem(SESSION_KEY);
+    return;
   }
-}
-
-export const saveDb=(nextDb)=> {
-  localStorage.setItem(DB_KEY, JSON.stringify(nextDb));
-}
-
-export const updateDb=(updater)=> {
-  const current = loadDb();
-  const next = updater(current);
-  saveDb(next);
-  return next;
-}
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+};

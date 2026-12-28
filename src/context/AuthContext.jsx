@@ -1,72 +1,67 @@
-import { createContext, useContext, useState } from "react";
-import { loadDb, updateDb } from "../db/storage";
+import { createContext, useContext,useEffect, useState } from "react";
+import { loadSession, saveSession } from "../db/storage";
+import { getUserByEmail, createUser } from "../api/db";
 
 const AuthContext = createContext(null);
 
-export const AuthProvider=({ children })=> {
-  const [user, setUser] = useState(() => loadDb().session);
+const toSession = (user) => ({
+  id: user.id,
+  name: user.name || "",
+  email: user.email,
+  loggedInAt: new Date().toISOString(),
+});
 
-  const signup = (email, password, name) => {
-    const db = readDb();
-    const cleanEmail = email.trim().toLowerCase();
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(() => loadSession());
+  const [loading, setLoading] = useState(false);
 
-    const exists = db.users.some((u) => u.email === cleanEmail);
-    if (exists) {
-        return { ok: false, error: "An account with this email already exists." };
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === "fb_session") {
+        setUser(loadSession());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const login = async ({ email, password }) => {
+    setLoading(true);
+    try {
+      const existing = await getUserByEmail(email);
+      if (!existing || existing.password !== password) {
+        throw new Error("Invalid email or password");
+      }
+
+      const session = toSession(existing);
+      saveSession(session);
+      setUser(session);
+      return session;
+    } finally {
+      setLoading(false);
     }
+  };
 
-    const newUser = {
-        userId: crypto.randomUUID(),
-        name: name.trim(),
-        email: cleanEmail,
-        password,
-        createdAt: new Date().toISOString(),
-    };
+  const signup = async ({ name, email, password }) => {
+    setLoading(true);
+    try {
+      const existing = await getUserByEmail(email);
+      if (existing) {
+        throw new Error("An account with this email already exists");
+      }
 
-    const session = {
-        userId: newUser.userId,
-        name: newUser.name,
-        email: newUser.email,
-    };
-
-    writeDb({
-        ...db,
-        users: [...db.users, newUser],
-        session,
-    });
-
-    setUser(session);
-    return { ok: true };
-    };
-
-  const login = (email, password) => {
-    const cleanEmail = email.trim().toLowerCase();
-    const db = loadDb();
-
-    const found = db.users.find(
-      (u) => u.email === cleanEmail && u.password === password
-    );
-
-    if (!found) {
-      return { ok: false, error: "Invalid email or password." };
+      const created = await createUser({ name, email, password });
+      const session = toSession(created);
+      saveSession(session);
+      setUser(session);
+      return session;
+    } finally {
+      setLoading(false);
     }
-
-    const session = { userId: found.id, email: found.email };
-
-    updateDb((current) => ({
-      ...current,
-      session,
-    }));
-
-    setUser(session);
-    return { ok: true };
   };
 
   const logout = () => {
-    updateDb((current) => ({
-      ...current,
-      session: null,
-    }));
+    saveSession(null);
     setUser(null);
   };
 
@@ -74,21 +69,20 @@ export const AuthProvider=({ children })=> {
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: Boolean(user),
-        signup,
+        isAuthenticated: Boolean(user?.id),
+        loading,
         login,
+        signup,
         logout,
       }}
     >
       {children}
     </AuthContext.Provider>
   );
-}
+};
 
-export const useAuth=()=> {
+export const useAuth = () => {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
-}
+};

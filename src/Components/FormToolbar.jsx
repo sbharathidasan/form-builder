@@ -25,7 +25,7 @@ const FormToolbar=({ formSchema, onImportSchema ,setMode}) =>{
       }
       onImportSchema(parsed);
       setMode("preview");
-
+      
     } catch {
       alert("Invalid form JSON file.");
     } finally {
