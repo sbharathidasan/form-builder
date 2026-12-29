@@ -10,8 +10,10 @@ import {
 } from "react-router-dom";
 import FormWorkspace from "./components/FormWorkspace";
 import ProtectedRoute from "./components/ProtectedRoute";
-import {Login} from "./components/Login";
+import { Login } from "./components/Login";
 import Submissions from "./components/Submissions";
+import PublishedForms from "./components/PublishedForms";
+import PublicForm from "./components/PublicForm";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
 const AppLayout = () => {
@@ -35,6 +37,9 @@ const AppLayout = () => {
           <div className="flex items-center gap-2">
             <NavLink to="/builder" className={linkClass}>
               Builder
+            </NavLink>
+            <NavLink to="/published" className={linkClass}>
+              Published
             </NavLink>
             <NavLink to="/submissions" className={linkClass}>
               Submissions
@@ -63,29 +68,29 @@ const AppLayout = () => {
   );
 };
 
-const App = () => {
-  return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<Login />} />
+const App = () => (
+  <AuthProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/f/:formId" element={<PublicForm />} />
+        <Route path="/login" element={<Login />} />
 
-          <Route
-            element={
-              <ProtectedRoute>
-                <AppLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/builder" element={<FormWorkspace />} />
-            <Route path="/submissions" element={<Submissions />} />
-          </Route>
+        <Route
+          element={
+            <ProtectedRoute>
+              <AppLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="/builder" element={<FormWorkspace />} />
+          <Route path="/published" element={<PublishedForms />} />
+          <Route path="/submissions" element={<Submissions />} />
+        </Route>
 
-          <Route path="*" element={<Navigate to="/builder" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
-  );
-};
+        <Route path="*" element={<Navigate to="/builder" replace />} />
+      </Routes>
+    </BrowserRouter>
+  </AuthProvider>
+);
 
 export default App;

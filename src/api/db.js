@@ -61,7 +61,36 @@ export const getFormById = async (formId) => {
   return request(`/forms/${encodeURIComponent(formId)}`);
 };
 
-export const createForm = async ({ ownerId, title = "Untitled Form", description="",fields = [] }) => {
+export const getPublicFormById = async (formId) => {
+  if (!formId) return null;
+  const form = await getFormById(formId);
+  if (!form || form.status !== "published" || !form.isPublic) return null;
+  return form;
+};
+
+export const getDraftsByOwner = async (ownerId) => {
+  if (!ownerId) return [];
+  const data = await request(
+    `/forms?ownerId=${encodeURIComponent(ownerId)}&status=draft`
+  );
+  return Array.isArray(data) ? data : [];
+};
+
+export const getPublishedFormsByOwner = async (ownerId) => {
+  if (!ownerId) return [];
+  const data = await request(
+    `/forms?ownerId=${encodeURIComponent(ownerId)}&status=published`
+  );
+  return Array.isArray(data) ? data : [];
+};
+
+export const createForm = async ({
+  ownerId,
+  title = "Untitled Form",
+  description = "",
+  fields = [],
+  sourceFormId = null,
+}) => {
   if (!ownerId) throw new Error("ownerId is required to create a form");
   const now = new Date().toISOString();
 
@@ -70,6 +99,7 @@ export const createForm = async ({ ownerId, title = "Untitled Form", description
     body: JSON.stringify({
       id: crypto.randomUUID(),
       ownerId,
+      sourceFormId,
       title: title.trim() || "Untitled Form",
       status: "draft",
       isPublic: false,
@@ -95,17 +125,65 @@ export const updateForm = async (formId, patch = {}) => {
   });
 };
 
+export const deleteForm = async (formId) => {
+  if (!formId) throw new Error("formId is required to delete a form");
+  return request(`/forms/${encodeURIComponent(formId)}`, {
+    method: "DELETE",
+  });
+};
+
 export const publishForm = async (form) => {
   if (!form?.id) throw new Error("A saved form with an id is required to publish");
   const nextVersion = (form.version || 0) + 1;
   const snapshotFields = structuredClone(form.fields || []);
+  const now = new Date().toISOString();
+
+  if (form.status === "draft" && form.sourceFormId) {
+    const existing = await getFormById(form.sourceFormId).catch(() => null);
+    const version = (existing?.version || form.version || 0) + 1;
+    const published = await updateForm(form.sourceFormId, {
+      title: form.title,
+      description: form.description,
+      fields: form.fields,
+      status: "published",
+      isPublic: true,
+      version,
+      snapshotFields,
+      publishedAt: now,
+    });
+    await deleteForm(form.id);
+    return published;
+  }
+
+  if (form.status === "draft") {
+    const published = await request("/forms", {
+      method: "POST",
+      body: JSON.stringify({
+        id: crypto.randomUUID(),
+        ownerId: form.ownerId,
+        sourceFormId: null,
+        title: form.title,
+        description: form.description,
+        status: "published",
+        isPublic: true,
+        version: nextVersion,
+        fields: form.fields,
+        snapshotFields,
+        publishedAt: now,
+        createdAt: form.createdAt || now,
+        updatedAt: now,
+      }),
+    });
+    await deleteForm(form.id);
+    return published;
+  }
 
   return updateForm(form.id, {
     status: "published",
     isPublic: true,
     version: nextVersion,
     snapshotFields,
-    publishedAt: new Date().toISOString(),
+    publishedAt: now,
   });
 };
 

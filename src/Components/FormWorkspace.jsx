@@ -1,10 +1,18 @@
 import { useEffect, useReducer, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import FieldPalette from "./FieldPalette";
 import FormCanvas from "./FormCanvas";
 import FieldEditor from "./FieldEditor";
 import FormToolbar from "./FormToolbar";
-import { createForm, getFormById, publishForm, updateForm } from "../api/db"; 
-import { useAuth } from "../context/AuthContext"; 
+import {
+  createForm,
+  createSubmission,
+  getDraftsByOwner,
+  publishForm,
+  updateForm,
+} from "../api/db";
+import { useAuth } from "../context/AuthContext";
+
 const fieldsReducer = (state, action) => {
   switch (action.type) {
     case "ADD_FIELD": {
@@ -39,7 +47,7 @@ const fieldsReducer = (state, action) => {
   }
 };
 
-const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
+const FormWorkspace = () => {
   const [fields, dispatch] = useReducer(fieldsReducer, []);
   const [selectedFieldId, setSelectedFieldId] = useState(null);
   const [mode, setMode] = useState("build");
@@ -48,9 +56,13 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
   const [formTitle, setFormTitle] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [activeForm, setActiveForm] = useState(null);
+  const [drafts, setDrafts] = useState([]);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const selectedField =
     fields.find((field) => field.id === selectedFieldId) ?? null;
 
@@ -72,26 +84,46 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
     setSubmittedData(null);
   };
 
+  const refreshDrafts = async () => {
+    if (!user?.id) return;
+    try {
+      const data = await getDraftsByOwner(user.id);
+      setDrafts(data);
+    } catch (err) {
+      console.error("Failed to load drafts:", err);
+    }
+  };
+
   useEffect(() => {
-    if (!initialFormId) return;
+    if (!user?.id) return;
     let active = true;
 
-    const loadForm = async () => {
-      try {
-        const record = await getFormById(initialFormId);
-        if (!active || !record) return;
-        setActiveForm(record);
-        handleImportSchema(record);
-      } catch (err) {
-        if (active) setStatusMsg(err.message || "Failed to load form");
-      }
-    };
+    getDraftsByOwner(user.id)
+      .then((data) => {
+        if (active) setDrafts(data);
+      })
+      .catch((err) => {
+        if (active) console.error("Failed to load drafts:", err);
+      });
 
-    loadForm();
     return () => {
       active = false;
     };
-  }, [initialFormId]);
+  }, [user?.id]);
+
+  useEffect(() => {
+    const sourceForm = location.state?.sourceForm;
+    if (!sourceForm) return;
+    setActiveForm(sourceForm);
+    handleImportSchema({
+      ...sourceForm,
+      fields: Array.isArray(sourceForm.snapshotFields) && sourceForm.snapshotFields.length
+        ? sourceForm.snapshotFields
+        : sourceForm.fields || [],
+    });
+    setMode("build");
+    setStatusMsg(`Loaded published form: ${sourceForm.title || "Untitled Form"}`);
+  }, [location.state?.sourceForm]);
 
   const handleAddField = (type) => {
     dispatch({ type: "ADD_FIELD", payload: { type } });
@@ -119,40 +151,78 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
     setValues((prev) => ({ ...prev, [id]: value }));
   };
 
+  const buildSchemaPatch = () => ({
+    title: formTitle.trim() || "Untitled Form",
+    description: formDescription.trim(),
+    fields,
+  });
+
+  const hasUnsavedChanges = () => {
+    if (!activeForm?.id) return true;
+    const baselineFields =
+      activeForm.status === "published" && Array.isArray(activeForm.snapshotFields)
+        ? activeForm.snapshotFields
+        : activeForm.fields || [];
+
+    const current = JSON.stringify(buildSchemaPatch());
+    const saved = JSON.stringify({
+      title: (activeForm.title || "").trim() || "Untitled Form",
+      description: (activeForm.description || "").trim(),
+      fields: baselineFields,
+    });
+    return current !== saved;
+  };
+
   const saveDraftInternal = async () => {
-    const schemaPatch = {
-      title: formTitle.trim() || "Untitled Form",
-      description: formDescription.trim(),
-      fields,
-    };
-    if (!user?.id) throw new Error("Sign in to save a form");
+    if (!user?.id) {
+      throw new Error("Sign in to save a form");
+    }
+
+    const schemaPatch = buildSchemaPatch();
+
+    if (!activeForm?.id) {
       const created = await createForm({
         ownerId: user.id,
         ...schemaPatch,
       });
-    if (!activeForm?.id) {
-      if (!currentUser?.id) throw new Error("Sign in to save a form");
-      const created = await createForm({
-        ownerId: currentUser.id,
+      if (!created?.id) {
+        throw new Error("createForm did not return an id");
+      }
+      setActiveForm(created);
+      return created;
+    }
+
+    if (activeForm.status === "published") {
+      const createdDraft = await createForm({
+        ownerId: user.id,
+        sourceFormId: activeForm.id,
         ...schemaPatch,
       });
-      setActiveForm(created);
-      onSaved?.(created);
-      return created;
+      setActiveForm(createdDraft);
+      return createdDraft;
+    }
+
+    if (!hasUnsavedChanges()) {
+      return { ...activeForm, _skipped: true };
     }
 
     const updated = await updateForm(activeForm.id, schemaPatch);
     setActiveForm(updated);
-    onSaved?.(updated);
     return updated;
   };
 
   const handleSaveDraft = async () => {
+    if (saving) return;
     setSaving(true);
     setStatusMsg("");
     try {
-      await saveDraftInternal();
-      setStatusMsg("Draft saved");
+      const result = await saveDraftInternal();
+      if (result?._skipped) {
+        setStatusMsg("No changes to save");
+      } else {
+        await refreshDrafts();
+        setStatusMsg("Draft saved");
+      }
     } catch (err) {
       setStatusMsg(err.message || "Save failed");
     } finally {
@@ -161,14 +231,20 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
   };
 
   const handlePublish = async () => {
+    if (saving) return;
     setSaving(true);
     setStatusMsg("");
     try {
       const saved = await saveDraftInternal();
-      const published = await publishForm(saved);
-      setActiveForm(published);
-      onSaved?.(published);
+      const { _skipped, ...formToPublish } = saved;
+      const published = await publishForm({
+        ...formToPublish,
+        ...buildSchemaPatch(),
+      });
+      setActiveForm(null);
+      await refreshDrafts();
       setStatusMsg(`Published v${published.version}`);
+      navigate("/published");
     } catch (err) {
       setStatusMsg(err.message || "Publish failed");
     } finally {
@@ -176,7 +252,14 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
     }
   };
 
-  const handleFormSubmit = (e) => {
+  const handleOpenDraft = (draft) => {
+    setActiveForm(draft);
+    handleImportSchema(draft);
+    setMode("build");
+    setStatusMsg(`Loaded draft: ${draft.title || "Untitled Form"}`);
+  };
+
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
     const payload = fields.map((field) => ({
       id: field.id,
@@ -185,11 +268,23 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
       value: values[field.id] ?? (field.type === "checkbox" ? [] : ""),
     }));
     setSubmittedData(payload);
+
+    if (activeForm?.id && activeForm?.ownerId) {
+      const answers = {};
+      fields.forEach((field) => {
+        answers[field.id] = values[field.id] ?? (field.type === "checkbox" ? [] : "");
+      });
+      await createSubmission({
+        form: activeForm,
+        answers,
+        respondent: { name: user?.name || "", email: user?.email || "" },
+        submittedByUserId: user?.id || null,
+      }).catch(() => {});
+    }
   };
 
- return (
+  return (
     <div className="min-h-screen bg-slate-100 p-6">
-      {/* 1. Top bar: Title + status on left, Build + Live Form Preview on right */}
       <div className="mx-auto mb-4 flex max-w-6xl items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-lg font-semibold text-slate-800">Form Builder</h1>
@@ -232,7 +327,6 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
         </div>
       </div>
 
-      {/* 2. Second row: Export/Import JSON on left, Save Draft + Publish on right */}
       <div className="mx-auto mb-4 flex max-w-6xl items-center justify-between gap-4">
         <FormToolbar
           formSchema={{
@@ -440,6 +534,50 @@ const FormWorkspace = ({ currentUser, initialFormId = null, onSaved }) => {
           onUpdateField={handleUpdateField}
         />
       </div>
+
+      <section className="mx-auto mt-6 max-w-6xl rounded-xl border border-slate-200 bg-white p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-800">
+            Saved Drafts ({drafts.length})
+          </h2>
+          <button
+            type="button"
+            onClick={refreshDrafts}
+            className="text-xs font-medium text-indigo-600 hover:underline"
+          >
+            Refresh
+          </button>
+        </div>
+
+        {drafts.length === 0 ? (
+          <p className="text-sm text-slate-500">No drafts saved yet.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {drafts.map((draft) => (
+              <div
+                key={draft.id}
+                className="flex items-center justify-between py-2.5 text-sm"
+              >
+                <div>
+                  <p className="font-medium text-slate-800">
+                    {draft.title || "Untitled Form"}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {draft.fields?.length ?? 0} fields
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenDraft(draft)}
+                  className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Open Draft
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };
